@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>보석동굴 그림책 탐험대</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body class="bg-[#E0F7F1] min-h-screen p-6 text-sm">
+
+  <!-- 이름 입력 화면 -->
+  <div id="login" class="text-center mb-6">
+    <h2 class="text-xl font-bold mb-2">내 이름을 입력하세요 ✏️</h2>
+    <input id="studentName" type="text" class="border rounded px-3 py-2" placeholder="이름 입력" />
+    <button type="button" onclick="startApp()" class="bg-sky-900 text-white px-4 py-2 rounded ml-2">
+      시작하기 ▶️
+    </button>
+  </div>
+
+  <!-- 메인 앱 -->
+  <div id="app" class="hidden">
+    <!-- 복복이 캐릭터 -->
+    <div class="text-center mb-4">
+      <img src="ea043687-1e87-42a6-a050-6e22ebc8bd2c.png" alt="복복이" class="mx-auto w-32" />
+      <div id="bokMessage" class="mt-2 text-[#007F6D] font-semibold">안녕! 나는 복복이야 💎</div>
+    </div>
+
+    <!-- 메뉴 버튼 -->
+    <div class="flex flex-wrap justify-center gap-2 mb-4">
+      <button id="toggleMenu" class="bg-sky-900 text-white rounded px-4 py-2">메뉴 숨기기 📘</button>
+      <button data-page="1" class="menu-btn bg-sky-900 text-white rounded px-4 py-2">1. 어떤 보석들이 있을까요?</button>
+      <button data-page="2" class="menu-btn bg-white border px-4 py-2 rounded">2. 나의 강점 보석</button>
+      <button data-page="3" class="menu-btn bg-white border px-4 py-2 rounded">3. 나의 필요 보석</button>
+      <button data-page="4" class="menu-btn bg-white border px-4 py-2 rounded">4. 활동 다짐</button>
+    </div>
+
+    <!-- 컨텐츠 영역 -->
+    <div id="content" class="max-w-4xl mx-auto">
+      <div id="gem-meaning" class="text-center text-sm bg-white rounded shadow-md p-4 mb-6 hidden"></div>
+      <div id="gem-list" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 text-center mb-6"></div>
+      <div id="extra-content" class="mb-6"></div>
+    </div>
+
+    <!-- 하단 버튼 -->
+    <div class="flex justify-center gap-2 mt-8 flex-wrap">
+      <button onclick="saveImage()" class="bg-sky-900 text-white px-4 py-2 rounded">이미지 저장 🖼️</button>
+      <button onclick="copyLink()" class="bg-sky-900 text-white px-4 py-2 rounded">링크 복사 🔗</button>
+      <button onclick="saveNotes()" class="bg-green-700 text-white px-4 py-2 rounded">메모 저장 💾</button>
+      <button onclick="loadNotes()" class="bg-indigo-700 text-white px-4 py-2 rounded">메모 불러오기 📂</button>
+      <button onclick="exportPDF()" class="bg-red-600 text-white px-4 py-2 rounded">PDF 내보내기 📄</button>
+    </div>
+  </div>
+
+  <script>
+    let student = ""; // 학생 이름 저장
+
+    // 보석 목록
+    const gems = [
+      ["감사", "배려", "유연성", "창의성"],
+      ["결의", "봉사", "이상품기", "책임감"],
+      ["겸손", "사랑", "이해", "청결"],
+      ["관용", "사려", "인내", "초연"],
+      ["근면", "상냥함", "인정", "충직"],
+      ["기뻐함", "소신", "자율", "친절"],
+      ["기지", "신뢰", "절도", "탁월함"],
+      ["끈기", "신용", "정돈", "평온함"],
+      ["너그러움", "열정", "정의로움", "한결같음"],
+      ["도움", "예의", "정직", "헌신"],
+      ["명예", "용기", "존중", "협동"],
+      ["목적의식", "용서", "중용", "화합"],
+      ["믿음직함", "우의", "진실함", "확신"]
+    ];
+
+    // 쉬운 의미
+    const gemMeanings = {
+      감사:"고마운 마음을 갖는 것", 배려:"다른 사람을 먼저 생각하는 마음", 유연성:"상황에 따라 잘 바꾸는 힘", 창의성:"새로운 생각을 떠올리는 힘",
+      결의:"마음을 단단히 먹고 하는 다짐", 봉사:"다른 사람을 돕는 행동", 이상품기:"좋은 생각을 떠올리는 힘", 책임감:"맡은 일을 끝까지 하는 마음",
+      겸손:"잘해도 자랑하지 않는 태도", 사랑:"마음을 다해 아끼고 좋아하는 마음", 이해:"다른 사람의 기분을 알아주는 마음", 청결:"깨끗하게 하는 습관",
+      관용:"다른 사람의 잘못을 넓게 봐주는 마음", 사려:"깊이 생각하고 행동하는 마음", 인내:"힘들어도 참는 힘", 초연:"마음이 흔들리지 않고 편안한 태도",
+      근면:"부지런히 일하는 태도", 상냥함:"말과 행동이 부드럽고 친절함", 인정:"다른 사람을 좋게 생각하는 마음", 충직:"믿음을 지키고 성실한 태도",
+      기뻐함:"즐겁고 행복한 마음", 소신:"내 생각을 믿고 지키는 태도", 자율:"스스로 하는 힘", 친절:"다정하게 잘 대해주는 마음",
+      기지:"재치 있게 잘 헤쳐 나가는 힘", 신뢰:"믿고 의지하는 마음", 절도:"알맞게 조절하는 태도", 탁월함:"아주 잘하는 능력",
+      끈기:"끝까지 포기하지 않는 힘", 신용:"믿을 수 있는 태도", 정돈:"깔끔하게 정리하는 습관", 평온함:"마음이 조용하고 편안함",
+      너그러움:"작은 잘못을 이해해주는 마음", 열정:"무엇이든 힘차게 하는 마음", 정의로움:"옳고 바른 것을 지키는 마음", 한결같음:"언제나 똑같이 성실한 태도",
+      도움:"필요한 사람을 거들어 주는 것", 예의:"바르게 말하고 행동하는 태도", 정직:"거짓말하지 않는 태도", 헌신:"마음을 다해 도와주는 태도",
+      명예:"바르게 살아서 얻는 좋은 이름", 용기:"무섭거나 어려워도 해보는 마음", 존중:"다른 사람을 소중히 여기는 마음", 협동:"힘을 합쳐 같이 하는 것",
+      목적의식:"왜 하는지 뚜렷하게 아는 마음", 용서:"다른 사람의 잘못을 풀어주는 마음", 중용:"치우치지 않고 바르게 하는 태도", 화합:"서로 잘 어울려 지내는 것",
+      믿음직함:"믿고 맡길 수 있는 태도", 우의:"친구처럼 친밀한 마음", 진실함:"거짓 없이 참된 태도", 확신:"자신 있게 믿는 마음"
+    };
+
+    let selectedPage = 1;
+    let clickedGems = { 1: [], 2: [], 3: [], 4: [] };
+
+    const messages = [
+      "정말 멋진 선택이야 ✨",
+      "이 보석은 너랑 잘 어울려 💎",
+      "빛나는 마음이 느껴져 🌟",
+      "복복이가 응원해 👏"
+    ];
+
+    function bokMessage(text) {
+      document.getElementById("bokMessage").textContent = text;
+    }
+
+    function startApp() {
+      student = document.getElementById("studentName").value.trim();
+      if (!student) {
+        alert("이름을 입력하세요!");
+        return;
+      }
+      document.getElementById("login").classList.add("hidden");
+      document.getElementById("app").classList.remove("hidden");
+      bokMessage("반가워, " + student + "! 🐶💎");
+      renderGems(); 
+      renderExtraContent();
+    }
+
+    function renderGems() {
+      const gemList = document.getElementById("gem-list");
+      const gemMeaning = document.getElementById("gem-meaning");
+      gemList.innerHTML = "";
+      gems.flat().forEach(word => {
+        const btn = document.createElement("div");
+        btn.textContent = word;
+        btn.className = `cursor-pointer py-2 rounded shadow ${
+          clickedGems[selectedPage].includes(word) ? 'bg-pink-300 text-white' : 'bg-white'
+        } hover:bg-blue-100`;
+
+        btn.onclick = () => {
+          if (!clickedGems[selectedPage].includes(word)) {
+            clickedGems[selectedPage].push(word);
+          }
+          const savedNote = localStorage.getItem(student+"_note_"+word) || "";
+          gemMeaning
